@@ -248,6 +248,12 @@ aside{position:fixed;inset:0 auto 0 0;width:min(320px,88vw);z-index:15;transform
 main{padding:24px 16px 56px}
 .cf,.note{margin-left:0}
 }
+.jn{position:fixed;inset:0;z-index:60;background:rgba(20,30,25,.45);display:grid;place-items:center;padding:20px}
+.jb{background:#fff;border-radius:16px;padding:28px;width:min(420px,100%);display:grid;gap:14px}
+.jb h3{font-size:22px}.jb p{margin:0;font-size:14px;color:var(--mut)}
+.jb label{display:grid;gap:6px;font-size:14px;font-weight:500}
+.jb input{border:1px solid var(--rule);border-radius:10px;min-height:46px;padding:0 12px;font-size:16px;background:#fff}
+.jb .row{display:flex;gap:10px;flex-wrap:wrap}.jb .je{color:#b3261e;min-height:1.4em}
 </style>
 </head>
 <body>
@@ -259,6 +265,9 @@ main{padding:24px 16px 56px}
 const D=JSON.parse(document.getElementById('d').textContent);
 let S=JSON.parse(document.getElementById('st').textContent);S.c=S.c||{};S.date=S.date||'';
 const LOCAL=!(window.claude&&window.claude.use);if(LOCAL){try{const l=JSON.parse(localStorage.getItem('sas-state')||'null');if(l&&l.c)S=l}catch(e){}}
+const API='/api';const REMOTE=LOCAL&&/^(https?:|\/)/.test(API);
+let who={u:'',k:''},OLD=null;if(REMOTE){OLD=S.c;S={c:{},date:S.date};try{const w=JSON.parse(localStorage.getItem('sas-me')||'null');if(w&&w.k)who={u:'',k:w.k}}catch(e){}}
+async function api(path,body,cred){const w=cred||who;const r=await fetch(API+path,{method:body?'POST':'GET',headers:Object.assign({'X-Kod':encodeURIComponent(w?w.k:'')},body?{'Content-Type':'application/json'}:{}),body:body?JSON.stringify(body):undefined,cache:'no-store'});if(r.status===401)throw new Error('kod');if(!r.ok)throw new Error('net');return r.json()}
 const use=n=>window.claude&&window.claude.use?window.claude.use(n):Promise.resolve(null);
 const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const TR={'ç':'c','Ç':'c','ğ':'g','Ğ':'g','ı':'i','İ':'i','ö':'o','Ö':'o','ş':'s','Ş':'s','ü':'u','Ü':'u'};
@@ -284,6 +293,15 @@ const build=st=>'<!DOCTYPE html>\n<html lang="tr">\n<head>\n'+HEAD+'<style id="c
 
 async function commit(N,okMsg){
   if(busy)return false;busy=true;
+  if(REMOTE){
+    try{
+      for(const k of Object.keys(N.c)){const v=N.c[k];
+        if(!S.c[k]){const r=await api('/tick',{k,u:who.u});S.c[k]=r.v}
+        if((v.n||'')!==(S.c[k].n||'')){const r=await api('/note',{k,n:v.n||''});S.c[k]=r.v}
+      }
+      busy=false;toast(okMsg);return true
+    }catch(e){busy=false;if(e.message==='kod'){join()}else toast('Sunucuya ulaşılamadı, tekrar deneyin.');return false}
+  }
   const a=await use('artifact');
   if(!a&&LOCAL){busy=false;try{localStorage.setItem('sas-state',JSON.stringify(N));S=N;toast(okMsg);return true}catch(e){toast('Bu tarayıcı kayda izin vermiyor.');return false}}
   if(!a){busy=false;toast('Kayıt şu an kullanılamıyor. Sayfayı claude.ai üzerinde açın.');return false}
@@ -293,14 +311,41 @@ async function commit(N,okMsg){
     else if(/conflict/.test(c))toast('Aynı anda başka biri kaydetti, sayfa yenileniyor. Lütfen tekrar deneyin.');
     else toast('Kaydedilemedi, tekrar deneyin.');return false}
 }
-async function myId(){if(me)return me;const u=await use('user');if(u&&u.id){try{me=await u.id()}catch(e){}}return me}
+async function myId(){if(REMOTE)return '';if(me)return me;const u=await use('user');if(u&&u.id){try{me=await u.id()}catch(e){}}return me}
 async function names(){
+  if(LOCAL){document.querySelectorAll('[data-u]').forEach(e=>{e.textContent=e.dataset.u||'Ekip üyesi'});return}
   const els=[...document.querySelectorAll('[data-u]')];const ids=[...new Set(els.map(e=>e.dataset.u).filter(Boolean))];
   if(!ids.length)return;const u=await use('user');let ps={};
   if(u&&u.profiles){try{ps=await u.profiles(ids)}catch(e){}}
   els.forEach(e=>{const p=ps[e.dataset.u];e.textContent=(p&&p.name)||'Ekip üyesi'});
 }
 
+function join(){
+  if(document.getElementById('jn'))return;
+  const d=document.createElement('div');d.id='jn';d.className='jn';
+  d.innerHTML=`<form class="jb"><h3>Ekip kodu</h3><p>Ortak kayıt kodla korunuyor. Kodu bir kez girmeniz yeterli.</p>
+  <label>Ekip kodu<input id="jk" type="password" autocomplete="off" maxlength="80" required></label>
+  <p class="je" id="je" role="alert"></p>
+  <div class="row"><button class="btn p" type="submit">Devam</button><button class="btn" type="button" id="jx">Yalnızca oku</button></div></form>`;
+  document.body.appendChild(d);
+  const f=d.querySelector('form'),er=d.querySelector('#je');
+  d.querySelector('#jx').onclick=()=>d.remove();
+  f.onsubmit=async e=>{e.preventDefault();const k=d.querySelector('#jk').value;
+    const b=f.querySelector('.btn.p');b.disabled=true;er.textContent='';
+    try{const r=await api('/state',null,{u:'',k});who={u:'',k};try{localStorage.setItem('sas-me',JSON.stringify(who))}catch(_){}
+      S.c=r.c;d.remove();route.quiet=true;route();route.quiet=false}
+    catch(x){b.disabled=false;er.textContent=x.message==='kod'?'Ekip kodu yanlış.':'Sunucuya ulaşılamadı. Bağlantınızı kontrol edip tekrar deneyin.'}};
+  d.querySelector('#jk').focus();
+}
+let synced=false;
+async function sync(){
+  if(!REMOTE||busy||document.hidden)return;
+  try{const r=await api('/state');if(busy)return;const first=!synced;synced=true;
+    const ks=Object.keys(r.c),same=ks.length===Object.keys(S.c).length&&ks.every(k=>{const a=S.c[k],b=r.c[k];return a&&a.t===b.t&&a.u===b.u&&(a.n||'')===(b.n||'')&&(a.nt||0)===(b.nt||0)});
+    if(same&&!(first&&OLD&&Object.keys(OLD).length))return;S.c=r.c;
+    if(!pend&&!Object.keys(editing).length&&!Object.keys(drafts).length){const y=scrollY;route.quiet=true;route();route.quiet=false;scrollTo(0,y)}
+  }catch(e){if(e.message==='kod')join()}
+}
 function shell(){
   document.getElementById('root').innerHTML=`<div class="app" id="ap"><aside id="side"></aside><div><div class="mbar"><button id="mb" aria-label="Menüyü aç"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M4 7h16M4 12h16M4 17h16"/></svg>Menü</button><b>SAS Hazırlık</b></div><main id="v"></main></div></div><div class="toast" id="t" role="status"></div>`;
   document.getElementById('mb').onclick=()=>document.getElementById('ap').classList.add('open');
@@ -319,19 +364,19 @@ let qv='';
 function home(){
   const a=cnt(SECS),dl=days();let dlong='';if(S.date){const[y,m,d]=S.date.split('-').map(Number);dlong=new Date(y,m-1,d).toLocaleDateString('tr-TR',{day:'numeric',month:'long',year:'numeric',weekday:'long'})}
   const recent=Object.entries(S.c).filter(([k,v])=>v&&v.t).sort((x,y)=>y[1].t-x[1].t).slice(0,8);
-  let old=0;try{const o=JSON.parse(localStorage.getItem('sas-v3-prep')||'null');if(o&&o.c)old=Object.keys(o.c).filter(k=>o.c[k]&&!S.c[k]).length}catch(e){}
+  let old=0;if(REMOTE){if(OLD&&synced)old=Object.keys(OLD).filter(k=>OLD[k]&&!S.c[k]).length}else try{const o=JSON.parse(localStorage.getItem('sas-v3-prep')||'null');if(o&&o.c)old=Object.keys(o.c).filter(k=>o.c[k]&&!S.c[k]).length}catch(e){}
   const rem=a.t-a.c,pace=dl>0?Math.ceil(rem/dl):null;
   V.innerHTML=`<div class="hero"><i class="wm lg"></i><div><span class="chips">${dl!==null&&dl>=0?`<span class="cdw"><small>Denetime kalan süre</small><span class="cd2" id="cd"></span></span>`:''}</span><span class="it">Denetime hazır mıyız?</span><h1>SAS Hazırlık Rehberi</h1><p class="lead">Her konuda bilinmesi gerekenler, denetçinin sorabileceği sorular ve ekibin ortak kontrol listesi var.</p></div></div>
-  ${old?`<div class="ban"><span>Bu cihazda önceki sürümde işaretlenmiş <b>${old}</b> madde var. Ortak kayda aktarılsın mı?</span><button class="btn p" id="mig">Kayda aktar</button></div>`:''}
+  ${old?`<div class="ban"><span>Bu cihazda daha önce işaretlenmiş <b>${old}</b> madde var. Ortak kayda aktarılsın mı? Aktarılan işaret geri alınamaz.</span><button class="btn p" id="mig">Kayda aktar</button></div>`:''}
   <div class="ch2"><section class="chb"><h3 class="ct">Genel durum</h3><div class="dn">${ring(a.p)}<div><p class="big"><b data-cu="${a.c}">${a.c}</b> / ${a.t}</p><p class="cs">kontrol maddesi tamamlandı</p><p class="cs">${rem} madde kaldı${pace?`. Yetişmesi için günde yaklaşık <b>${pace}</b> madde gerekiyor.`:''}</p></div></div></section>
   <section class="chb"><h3 class="ct">Denetime kadar ilerleme</h3><svg id="lc" class="lc" role="img" aria-label="Tamamlanan madde sayısının günlere göre grafiği"></svg><div class="lg2"><span><i></i>Tamamlanan</span>${S.date?'<span><i class="t"></i>Gereken hız</span>':''}</div><p class="cs">${dlong?'Denetim: '+dlong:'Denetim tarihi girilmedi'}</p></section></div>
   <section class="chb"><h3 class="ct">Boyutlara göre durum</h3>${D.dims.map(d=>{const n=cnt(d.secs);return `<a class="br" href="#${d.slug}"><span class="bn">${d.name}</span><span class="bt">${bar(n.p)}<span class="sq">${d.secs.map(s=>{const m=cnt([s]);return `<i title="${esc(s.name)}: ${m.c}/${m.t}" style="--o:${m.p/100}"></i>`}).join('')}</span></span><span class="bv">${n.c}/${n.t}</span></a>`}).join('')}<p class="cs">Küçük kareler o boyuttaki konuları gösterir; tamamlandıkça koyulaşır. Satıra tıklayınca konular açılır.</p></section>
   <div class="steps"><div>${ic(I_LIST)}<span>Soldaki menüden bir konu seçin</span></div><div>${ic(I_BOOK)}<span>Bilgileri okuyun, soruları prova edin</span></div><div>${ic(I_OK)}<span>Kanıtı görünce maddeyi işaretleyin</span></div></div>
-  <h3 class="h">Son işaretlenenler</h3>${recent.length?`<ul class="act narrow">${recent.map(([k,v])=>{const[c,i]=k.split('|');const s=SECS.find(x=>x.code===c);const txt=s?s.c[+i]:D.final[0].items[+i];return `<li><a href="#${s?s.slug:'genel'}">${txt||''}</a><small><span data-u="${esc(v.u||'')}">Ekip üyesi</span> · ${fmt(v.t)}${s?' · '+s.name:''}</small></li>`}).join('')}</ul>`:'<p class="lead">Henüz işaretlenen madde yok.</p>'}
-  <p class="ft">Kaynak: SAS Hastane Seti v3.0/2021. ${LOCAL?'İşaretler yalnızca bu cihazda, bu tarayıcıda saklanır.':'İşaretler sayfaya kaydedilir ve bu sayfayı açan herkes görür.'} Onaylanan işaret geri alınamaz, yalnızca not eklenebilir.</p>`;
+  <h3 class="h">Son işaretlenenler</h3>${recent.length?`<ul class="act narrow">${recent.map(([k,v])=>{const[c,i]=k.split('|');const s=SECS.find(x=>x.code===c);const txt=s?s.c[+i]:D.final[0].items[+i];return `<li><a href="#${s?s.slug:'genel'}">${txt||''}</a><small>${REMOTE?'':`<span data-u="${esc(v.u||'')}">Ekip üyesi</span> · `}${fmt(v.t)}${s?' · '+s.name:''}</small></li>`}).join('')}</ul>`:'<p class="lead">Henüz işaretlenen madde yok.</p>'}
+  <p class="ft">Kaynak: SAS Hastane Seti v3.0/2021. ${REMOTE?'İşaretler ortak kayda yazılır; siteyi açan herkes aynı işaretleri görür.':LOCAL?'İşaretler yalnızca bu cihazda, bu tarayıcıda saklanır.':'İşaretler sayfaya kaydedilir ve bu sayfayı açan herkes görür.'} Onaylanan işaret geri alınamaz, yalnızca not eklenebilir.</p>`;
   const dtb=document.getElementById('dtb');if(dtb)dtb.onclick=()=>{editDate=true;home()};
   const dts=document.getElementById('dts');if(dts)dts.onclick=async()=>{const N=structuredClone(S);N.date=document.getElementById('dt').value;dts.disabled=true;if(await commit(N,'Denetim tarihi kaydedildi'))editDate=false;home()};
-  const mg=document.getElementById('mig');if(mg)mg.onclick=async()=>{const o=JSON.parse(localStorage.getItem('sas-v3-prep'));const id=await myId();const N=structuredClone(S);Object.keys(o.c).forEach(k=>{if(o.c[k]&&!N.c[k])N.c[k]={t:Date.now(),u:id||'',n:''}});if(!N.date&&o.date)N.date=o.date;if(await commit(N,'Aktarıldı')){try{localStorage.removeItem('sas-v3-prep')}catch(e){}}};
+  const mg=document.getElementById('mig');if(mg)mg.onclick=async()=>{mg.disabled=true;const o=REMOTE?{c:OLD}:JSON.parse(localStorage.getItem('sas-v3-prep'));const id=await myId();const N=structuredClone(S);Object.keys(o.c).forEach(k=>{if(o.c[k]&&!N.c[k])N.c[k]={t:Date.now(),u:id||'',n:REMOTE?(o.c[k].n||''):''}});if(!N.date&&o.date)N.date=o.date;if(await commit(N,'Aktarıldı')){try{localStorage.removeItem(REMOTE?'sas-state':'sas-v3-prep')}catch(e){}if(REMOTE)OLD=null}route.quiet=true;route();route.quiet=false};
   names();drawLine();tickCd();if(lro)lro.disconnect();lro=new ResizeObserver(drawLine);lro.observe(document.getElementById('lc'));
 }
 function tickCd(){const e=document.getElementById('cd');if(!e||!S.date)return;const[y,m,d]=S.date.split('-').map(Number);const s=Math.max(0,Math.floor((new Date(y,m-1,d,9)-Date.now())/1000));e.innerHTML=[[Math.floor(s/86400),'gün'],[Math.floor(s%86400/3600),'saat'],[Math.floor(s%3600/60),'dakika'],[s%60,'saniye']].map(([v,l])=>`<span><b>${String(v).padStart(2,'0')}</b><small>${l}</small></span>`).join('')}
@@ -372,7 +417,7 @@ function item(key,x,id){
   const v=S.c[key],dr=drafts[key];
   if(!v){return `<div class="ci" id="${id}"><div class="cr"><button class="box" data-k="${key}" role="checkbox" aria-checked="false" aria-label="İşaretle">${tick}</button><span class="tx">${x}</span></div>${pend===key?`<div class="cf"><span>Tamamlandı olarak kaydedilsin mi? Bu işaret geri alınamaz.</span><button class="btn p" data-ok="${key}">Onayla</button><button class="btn" data-no="1">Vazgeç</button></div>`:''}</div>`}
   const ed=editing[key]||dr!==undefined;
-  return `<div class="ci done${key===just?' pop':''}" id="${id}"><div class="cr"><span class="box" role="checkbox" aria-checked="true" aria-disabled="true">${tick}</span><div><span class="tx">${x}</span><div class="stamp">Tamamlandı · <span data-u="${esc(v.u||'')}">Ekip üyesi</span> · ${fmt(v.t)}</div></div></div>
+  return `<div class="ci done${key===just?' pop':''}" id="${id}"><div class="cr"><span class="box" role="checkbox" aria-checked="true" aria-disabled="true">${tick}</span><div><span class="tx">${x}</span><div class="stamp">Tamamlandı · ${REMOTE?'':`<span data-u="${esc(v.u||'')}">Ekip üyesi</span> · `}${fmt(v.t)}</div></div></div>
   <div class="note">${ed?`<textarea data-d="${key}" placeholder="Açıklama notu: kanıt nerede, kim sorumlu, ne eksik…" aria-label="Açıklama notu">${esc(dr!==undefined?dr:(v.n||''))}</textarea><div class="row"><button class="btn p" data-sv="${key}">Notu kaydet</button><button class="btn" data-cx="${key}">Vazgeç</button></div>`:v.n?`<div class="nt">${esc(v.n)}${v.nt?`<small>Not güncellendi: ${fmt(v.nt)}</small>`:''}</div><button class="lnk" data-ed="${key}">Notu düzenle</button>`:`<button class="lnk" data-ed="${key}">+ Açıklama notu ekle</button>`}</div></div>`;
 }
 function wire(rer){
@@ -430,6 +475,7 @@ function start(data){
   if(data&&data.h&&!location.hash)history.replaceState(null,'','#'+data.h);
   route.quiet=!!(data&&data.c);if(data&&data.just){just=data.just;setTimeout(()=>{just=null},2500)}route();route.quiet=false;if(data&&data.y)scrollTo(0,data.y);
   addEventListener('hashchange',()=>{qv='';route()});addEventListener('popstate',()=>route());
+  if(REMOTE){sync();setInterval(sync,20000);addEventListener('visibilitychange',sync);addEventListener('focus',sync)}
 }
 const H=window.claude&&window.claude.hot;
 if(H&&H.snapshot)H.snapshot(()=>({h:location.hash.slice(1),y:scrollY,drafts,editing,c:committed,just}));
