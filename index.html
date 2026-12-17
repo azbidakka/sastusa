@@ -248,15 +248,17 @@ aside{position:fixed;inset:0 auto 0 0;width:min(320px,88vw);z-index:15;transform
 main{padding:24px 16px 56px}
 .cf,.note{margin-left:0}
 }
-.sc,.so{display:none}
+@media(max-width:700px){.cd2{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px}.cd2>span{min-width:0;padding:10px 4px}.cd2 b{font-size:28px}}
+.so,.sr{display:none}
+.sc{display:grid;place-items:center;width:40px;height:40px;border:1px solid var(--rule);border-radius:10px;background:#fff;color:var(--g);padding:0;position:absolute;top:26px;right:14px}
+.brand{padding-right:44px}
+@media(max-width:899px){.sr:not([hidden]){display:block;margin-top:8px;text-align:left}}
 @media(min-width:900px){
 .app{grid-template-columns:auto minmax(0,1fr)}
 aside{width:300px;transition:margin-left .28s cubic-bezier(.2,.7,.2,1),visibility 0s}
 .app.col aside{margin-left:-300px;visibility:hidden;transition:margin-left .28s cubic-bezier(.2,.7,.2,1),visibility 0s .28s}
-.brand{padding-right:44px}
-.sc,.so{display:grid;place-items:center;width:40px;height:40px;border:1px solid var(--rule);border-radius:10px;background:#fff;color:var(--g);padding:0}
+.so{display:grid;place-items:center;width:40px;height:40px;border:1px solid var(--rule);border-radius:10px;background:#fff;color:var(--g);padding:0}
 .sc:hover,.so:hover{background:var(--gs)}
-.sc{position:absolute;top:26px;right:14px}
 .so{position:fixed;top:18px;left:16px;z-index:12;opacity:0;visibility:hidden;transition:opacity .2s}
 .app.col .so{opacity:1;visibility:visible;transition:opacity .2s .2s}
 main{transition:padding-left .28s}
@@ -373,11 +375,14 @@ function shell(){
 function side(h){
   const a=cnt(SECS);
   document.getElementById('side').innerHTML=`<a class="brand" href="#"><i class="lgb"><i class="lg"></i></i><span><b>SAS Hazırlık</b><small>TUSA Hastanesi · Set v3</small></span></a><button class="sc" id="sc" aria-label="Menüyü kapat" title="Menüyü kapat"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="16" rx="3"/><path d="M9 4v16"/><path d="M16 9.5 13.5 12l2.5 2.5"/></svg></button>
-  <div class="sp"><p><b>${a.c}</b> / ${a.t} madde tamamlandı</p>${bar(a.p)}<input id="q" type="search" placeholder="Konu ara…" autocomplete="off" value="${esc(qv)}"></div>
+  <div class="sp"><p><b>${a.c}</b> / ${a.t} madde tamamlandı</p>${bar(a.p)}<input id="q" type="search" placeholder="Konu ara…" autocomplete="off" value="${esc(qv)}"><button class="lnk sr" id="sr" hidden></button></div>
   <a class="mi top${h===''?' on':''}" href="#">Genel bakış</a><a class="mi top${h==='genel'?' on':''}" href="#genel">Puanlama ve son hazırlık</a>
   ${D.dims.map(d=>`<div class="grp"><a href="#${d.slug}" class="gh${h===d.slug?' on':''}">${d.name}</a>${d.secs.map(s=>{const n=cnt([s]);return `<a class="mi${h===s.slug?' on':''}${n.c===n.t?' done':''}" href="#${s.slug}"><span>${s.name}</span><small>${n.c}/${n.t}</small></a>`}).join('')}</div>`).join('')}`;
   const q=document.getElementById('q');q.oninput=()=>{qv=q.value;find()};
-  document.getElementById('sc').onclick=()=>setCol(true);
+  const ap=document.getElementById('ap');
+  document.getElementById('sc').onclick=()=>{if(matchMedia('(max-width:899px)').matches)ap.classList.remove('open');else setCol(true)};
+  document.getElementById('sr').onclick=()=>ap.classList.remove('open');
+  q.onkeydown=e=>{if(e.key==='Enter'){ap.classList.remove('open');q.blur()}};
 }
 let qv='';
 
@@ -391,7 +396,7 @@ function home(){
   <div class="ch2"><section class="chb"><h3 class="ct">Genel durum</h3><div class="dn">${ring(a.p)}<div><p class="big"><b data-cu="${a.c}">${a.c}</b> / ${a.t}</p><p class="cs">kontrol maddesi tamamlandı</p><p class="cs">${rem} madde kaldı${pace?`. Yetişmesi için günde yaklaşık <b>${pace}</b> madde gerekiyor.`:''}</p></div></div></section>
   <section class="chb"><h3 class="ct">Denetime kadar ilerleme</h3><svg id="lc" class="lc" role="img" aria-label="Tamamlanan madde sayısının günlere göre grafiği"></svg><div class="lg2"><span><i></i>Tamamlanan</span>${S.date?'<span><i class="t"></i>Gereken hız</span>':''}</div><p class="cs">${dlong?'Denetim: '+dlong:'Denetim tarihi girilmedi'}</p></section></div>
   <section class="chb"><h3 class="ct">Boyutlara göre durum</h3>${D.dims.map(d=>{const n=cnt(d.secs);return `<a class="br" href="#${d.slug}"><span class="bn">${d.name}</span><span class="bt">${bar(n.p)}<span class="sq">${d.secs.map(s=>{const m=cnt([s]);return `<i title="${esc(s.name)}: ${m.c}/${m.t}" style="--o:${m.p/100}"></i>`}).join('')}</span></span><span class="bv">${n.c}/${n.t}</span></a>`}).join('')}<p class="cs">Küçük kareler o boyuttaki konuları gösterir; tamamlandıkça koyulaşır. Satıra tıklayınca konular açılır.</p></section>
-  <div class="steps"><div>${ic(I_LIST)}<span>Soldaki menüden bir konu seçin</span></div><div>${ic(I_BOOK)}<span>Bilgileri okuyun, soruları prova edin</span></div><div>${ic(I_OK)}<span>Kanıtı görünce maddeyi işaretleyin</span></div></div>
+  <div class="steps"><div>${ic(I_LIST)}<span>Menüden bir konu seçin</span></div><div>${ic(I_BOOK)}<span>Bilgileri okuyun, soruları prova edin</span></div><div>${ic(I_OK)}<span>Kanıtı görünce maddeyi işaretleyin</span></div></div>
   <h3 class="h">Son işaretlenenler</h3>${recent.length?`<ul class="act narrow">${recent.map(([k,v])=>{const[c,i]=k.split('|');const s=SECS.find(x=>x.code===c);const txt=s?s.c[+i]:D.final[0].items[+i];return `<li><a href="#${s?s.slug:'genel'}">${txt||''}</a><small>${REMOTE?'':`<span data-u="${esc(v.u||'')}">Ekip üyesi</span> · `}${fmt(v.t)}${s?' · '+s.name:''}</small></li>`}).join('')}</ul>`:'<p class="lead">Henüz işaretlenen madde yok.</p>'}
   <p class="ft">Kaynak: SAS Hastane Seti v3.0/2021. ${REMOTE?'İşaretler ortak kayda yazılır; siteyi açan herkes aynı işaretleri görür.':LOCAL?'İşaretler yalnızca bu cihazda, bu tarayıcıda saklanır.':'İşaretler sayfaya kaydedilir ve bu sayfayı açan herkes görür.'} Onaylanan işaret geri alınamaz, yalnızca not eklenebilir.</p>`;
   const dtb=document.getElementById('dtb');if(dtb)dtb.onclick=()=>{editDate=true;home()};
@@ -417,14 +422,15 @@ function drawLine(){
    +`<path class="ar" d="${p}L${X(now)} ${Y(0)}Z"/><line class="td" x1="${tx}" x2="${tx}" y1="${T}" y2="${Y(0)}"/>`
    +(S.date?`<line class="tg" x1="${X(now)}" y1="${Y(ts.length)}" x2="${X(end)}" y2="${Y(tot)}"/>`:'')
    +`<path class="ac" pathLength="1" d="${p}"/><circle class="pt" cx="${X(now)}" cy="${Y(ts.length)}" r="5"/>`
-   +`<text x="${L}" y="${Hh-8}">${sd(start)}</text><text x="${tx}" y="${Hh-8}" text-anchor="middle">Bugün</text><text x="${W-R}" y="${Hh-8}" text-anchor="end">${sd(end)}</text>`;
+   +(tx-L>78?`<text x="${L}" y="${Hh-8}">${sd(start)}</text>`:'')+`<text x="${Math.max(tx,L+20)}" y="${Hh-8}" text-anchor="middle">Bugün</text>`+(W-R-tx>88?`<text x="${W-R}" y="${Hh-8}" text-anchor="end">${sd(end)}</text>`:'');
 }
 function find(){
   const t=norm(qv.trim());
-  if(t.length<2){route();return}
+  if(t.length<2){route();const q=document.getElementById('q');q.focus();try{q.setSelectionRange(qv.length,qv.length)}catch(e){}return}
   const L=[];
   SECS.forEach(s=>{s.hap.forEach(g=>g.items.forEach(x=>{if(norm(x).includes(t))L.push({s,x,id:''})}));s.q.concat(s.qw).forEach(x=>{if(norm(x).includes(t))L.push({s,x,id:''})});s.c.forEach((x,j)=>{if(norm(x).includes(t))L.push({s,x,id:'c'+j})})});
   V.innerHTML=`<div class="pg"><span class="k">Arama</span><h2>${L.length} sonuç</h2></div>`+L.slice(0,120).map((r,i)=>`<a class="res" href="#${r.s.slug}" data-i="${i}"><small>${r.s.dim.name} · ${r.s.name}</small>${r.x}</a>`).join('');
+  const sr=document.getElementById('sr');sr.hidden=false;sr.textContent=L.length?L.length+' sonucu göster':'Sonuç yok';
   V.querySelectorAll('.res').forEach(a=>a.onclick=e=>{e.preventDefault();const r=L[a.dataset.i];qv='';history.pushState(null,'','#'+r.s.slug);route(r.id);document.getElementById('ap').classList.remove('open')});
 }
 
@@ -461,7 +467,7 @@ function sec(s,focus){
   <div class="right"><section class="blk panel" id="b3"><h3>${ic(I_OK)}Kontrol listesi <small>${n.c}/${n.t}</small></h3>${bar(n.p)}<p class="help">Kanıtı gördüğünüzde kutuyu işaretleyin. İşaret geri alınamaz; sonradan açıklama notu ekleyebilirsiniz.</p>${s.c.map((x,j)=>item(s.code+'|'+j,x,'c'+j)).join('')}</section></div></div>
   <div class="nav">${pv?`<a href="#${pv.slug}"><small>Önceki konu</small>${pv.name}</a>`:'<span></span>'}${nx?`<a href="#${nx.slug}"><small>Sonraki konu</small>${nx.name}</a>`:'<span></span>'}</div>`;
   V.querySelectorAll('[data-j]').forEach(a=>a.onclick=e=>{e.preventDefault();document.getElementById(a.dataset.j).scrollIntoView()});
-  wire(()=>{sec(s);scrollTo(0,y)});side(location.hash.slice(1));
+  wire(()=>{const y=scrollY;sec(s);scrollTo(0,y)});side(location.hash.slice(1));
   if(focus){const el=document.getElementById(focus);if(el){el.scrollIntoView({block:'center'});el.classList.add('flash')}}
 }
 
@@ -471,7 +477,7 @@ function genel(){
   const done=f1.items.filter((_,j)=>S.c['GENEL|'+j]).length;
   V.innerHTML=`<div class="pg"><span class="k">Genel bilgiler</span><h2>Denetçi nasıl karar verir?</h2><p class="lead">Denetçi her standardı üç kritere göre inceler ve Karşılanıyor, Kısmen Karşılanıyor veya Karşılanmıyor kararı verir.</p></div>
   <div class="cols"><div>${blk(k1)}${blk(k2)}</div><div class="right"><section class="blk panel"><h3>${ic(I_OK)}Son iki hafta <small>${done}/${f1.items.length}</small></h3>${f1.items.map((x,j)=>item('GENEL|'+j,x,'g'+j)).join('')}</section></div></div>${blk(f2)}${blk(f3)}`;
-  wire(()=>{genel();scrollTo(0,y)});
+  wire(()=>{const y=scrollY;genel();scrollTo(0,y)});
 }
 
 let V;
@@ -494,7 +500,7 @@ function start(data){
   if(data&&data.drafts)drafts=data.drafts;if(data&&data.editing)editing=data.editing;
   if(data&&data.h&&!location.hash)history.replaceState(null,'','#'+data.h);
   route.quiet=!!(data&&data.c);if(data&&data.just){just=data.just;setTimeout(()=>{just=null},2500)}route();route.quiet=false;if(data&&data.y)scrollTo(0,data.y);
-  addEventListener('hashchange',()=>{qv='';route()});addEventListener('popstate',()=>route());
+  addEventListener('hashchange',()=>{qv='';document.getElementById('ap').classList.remove('open');route()});addEventListener('popstate',()=>route());
   if(REMOTE){sync();setInterval(sync,20000);addEventListener('visibilitychange',sync);addEventListener('focus',sync)}
 }
 const H=window.claude&&window.claude.hot;
