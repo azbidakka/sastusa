@@ -446,8 +446,9 @@ function item(key,x,id){
   return `<div class="ci done${key===just?' pop':''}" id="${id}"><div class="cr"><span class="box" role="checkbox" aria-checked="true" aria-disabled="true">${tick}</span><div><span class="tx">${x}</span><div class="stamp">Tamamlandı · ${REMOTE?'':`<span data-u="${esc(v.u||'')}">Ekip üyesi</span> · `}${fmt(v.t)}</div></div></div>
   <div class="note">${ed?`<textarea data-d="${key}" placeholder="Açıklama notu: kanıt nerede, kim sorumlu, ne eksik…" aria-label="Açıklama notu">${esc(dr!==undefined?dr:(v.n||''))}</textarea><div class="row"><button class="btn p" data-sv="${key}">Notu kaydet</button><button class="btn" data-cx="${key}">Vazgeç</button></div>`:v.n?`<div class="nt">${esc(v.n)}${v.nt?`<small>Not güncellendi: ${fmt(v.nt)}</small>`:''}</div><button class="lnk" data-ed="${key}">Notu düzenle</button>`:`<button class="lnk" data-ed="${key}">+ Açıklama notu ekle</button>`}</div></div>`;
 }
-function wire(rer){
-  V.querySelectorAll('[data-k]').forEach(b=>b.onclick=()=>{pend=b.dataset.k;rer()});
+function wire(rer0){
+  const rer=()=>{const r=V.querySelector('.right'),st=r?r.scrollTop:0;rer0();const n=V.querySelector('.right');if(n)n.scrollTop=st};
+  V.querySelectorAll('[data-k]').forEach(b=>b.onclick=()=>{pend=b.dataset.k;rer();const c=V.querySelector('.cf');if(c){c.style.animation='none';c.scrollIntoView({block:'nearest'});const k=c.querySelector('[data-ok]');if(k)k.focus({preventScroll:true})}});
   V.querySelectorAll('[data-no]').forEach(b=>b.onclick=()=>{pend=null;rer()});
   V.querySelectorAll('[data-ok]').forEach(b=>b.onclick=async()=>{b.disabled=true;const k=b.dataset.ok;const id=await myId();const N=structuredClone(S);if(!N.c[k])N.c[k]={t:Date.now(),u:id||'',n:''};just=k;if(await commit(N,'Kaydedildi')){pend=null;setTimeout(()=>{just=null},2500)}else just=null;rer()});
   V.querySelectorAll('[data-ed]').forEach(b=>b.onclick=()=>{editing[b.dataset.ed]=true;rer();const t=V.querySelector(`[data-d="${b.dataset.ed}"]`);if(t)t.focus()});
