@@ -248,6 +248,20 @@ aside{position:fixed;inset:0 auto 0 0;width:min(320px,88vw);z-index:15;transform
 main{padding:24px 16px 56px}
 .cf,.note{margin-left:0}
 }
+.sc,.so{display:none}
+@media(min-width:900px){
+.app{grid-template-columns:auto minmax(0,1fr)}
+aside{width:300px;transition:margin-left .28s cubic-bezier(.2,.7,.2,1),visibility 0s}
+.app.col aside{margin-left:-300px;visibility:hidden;transition:margin-left .28s cubic-bezier(.2,.7,.2,1),visibility 0s .28s}
+.brand{padding-right:44px}
+.sc,.so{display:grid;place-items:center;width:40px;height:40px;border:1px solid var(--rule);border-radius:10px;background:#fff;color:var(--g);padding:0}
+.sc:hover,.so:hover{background:var(--gs)}
+.sc{position:absolute;top:26px;right:14px}
+.so{position:fixed;top:18px;left:16px;z-index:12;opacity:0;visibility:hidden;transition:opacity .2s}
+.app.col .so{opacity:1;visibility:visible;transition:opacity .2s .2s}
+main{transition:padding-left .28s}
+.app.col main{padding-left:76px}
+}
 .jn{position:fixed;inset:0;z-index:60;background:rgba(20,30,25,.45);display:grid;place-items:center;padding:20px}
 .jb{background:#fff;border-radius:16px;padding:28px;width:min(420px,100%);display:grid;gap:14px}
 .jb h3{font-size:22px}.jb p{margin:0;font-size:14px;color:var(--mut)}
@@ -346,18 +360,24 @@ async function sync(){
     if(!pend&&!Object.keys(editing).length&&!Object.keys(drafts).length){const y=scrollY;route.quiet=true;route();route.quiet=false;scrollTo(0,y)}
   }catch(e){if(e.message==='kod')join()}
 }
+let setCol=()=>{};
 function shell(){
-  document.getElementById('root').innerHTML=`<div class="app" id="ap"><aside id="side"></aside><div><div class="mbar"><button id="mb" aria-label="Menüyü aç"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M4 7h16M4 12h16M4 17h16"/></svg>Menü</button><b>SAS Hazırlık</b></div><main id="v"></main></div></div><div class="toast" id="t" role="status"></div>`;
+  document.getElementById('root').innerHTML=`<div class="app" id="ap"><aside id="side"></aside><div><button class="so" id="so" aria-label="Menüyü aç" title="Menüyü aç"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="16" rx="3"/><path d="M9 4v16"/><path d="M13.5 9.5 16 12l-2.5 2.5"/></svg></button><div class="mbar"><button id="mb" aria-label="Menüyü aç"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M4 7h16M4 12h16M4 17h16"/></svg>Menü</button><b>SAS Hazırlık</b></div><main id="v"></main></div></div><div class="toast" id="t" role="status"></div>`;
   document.getElementById('mb').onclick=()=>document.getElementById('ap').classList.add('open');
+  let col=false;try{col=localStorage.getItem('sas-menu')==='0'}catch(e){}
+  setCol=v=>{document.getElementById('ap').classList.toggle('col',v);try{localStorage.setItem('sas-menu',v?'0':'1')}catch(e){}if(!v){const s=document.getElementById('sc');if(s)s.focus({preventScroll:true})}else document.getElementById('so').focus({preventScroll:true})};
+  if(col)document.getElementById('ap').classList.add('col');
+  document.getElementById('so').onclick=()=>setCol(false);
   document.getElementById('ap').addEventListener('click',e=>{if(e.target.closest('aside a'))document.getElementById('ap').classList.remove('open');else if(!e.target.closest('aside')&&!e.target.closest('#mb'))document.getElementById('ap').classList.remove('open')});
 }
 function side(h){
   const a=cnt(SECS);
-  document.getElementById('side').innerHTML=`<a class="brand" href="#"><i class="lgb"><i class="lg"></i></i><span><b>SAS Hazırlık</b><small>TUSA Hastanesi · Set v3</small></span></a>
+  document.getElementById('side').innerHTML=`<a class="brand" href="#"><i class="lgb"><i class="lg"></i></i><span><b>SAS Hazırlık</b><small>TUSA Hastanesi · Set v3</small></span></a><button class="sc" id="sc" aria-label="Menüyü kapat" title="Menüyü kapat"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="16" rx="3"/><path d="M9 4v16"/><path d="M16 9.5 13.5 12l2.5 2.5"/></svg></button>
   <div class="sp"><p><b>${a.c}</b> / ${a.t} madde tamamlandı</p>${bar(a.p)}<input id="q" type="search" placeholder="Konu ara…" autocomplete="off" value="${esc(qv)}"></div>
   <a class="mi top${h===''?' on':''}" href="#">Genel bakış</a><a class="mi top${h==='genel'?' on':''}" href="#genel">Puanlama ve son hazırlık</a>
   ${D.dims.map(d=>`<div class="grp"><a href="#${d.slug}" class="gh${h===d.slug?' on':''}">${d.name}</a>${d.secs.map(s=>{const n=cnt([s]);return `<a class="mi${h===s.slug?' on':''}${n.c===n.t?' done':''}" href="#${s.slug}"><span>${s.name}</span><small>${n.c}/${n.t}</small></a>`}).join('')}</div>`).join('')}`;
   const q=document.getElementById('q');q.oninput=()=>{qv=q.value;find()};
+  document.getElementById('sc').onclick=()=>setCol(true);
 }
 let qv='';
 
