@@ -52,6 +52,16 @@ http.createServer(async (req, res) => {
         }
         return json(res, { v: c[k] });
       }
+      if (req.method === 'POST' && p === '/api/na') {
+        // Kapsam dışı: hastanede uygulanmayan madde. Tamamlanmış maddeye dokunmaz; geri alınabilir.
+        let b;
+        try { b = await govde(req); } catch (e) { return json(res, { e: 'govde' }, 400); }
+        const k = String((b && b.k) || '');
+        if (!KEY.test(k) || k.startsWith('GENEL|')) return json(res, { e: 'anahtar' }, 400);
+        if (b.on) { if (!c[k]) { c[k] = { t: Date.now(), u: '', n: '', x: 1 }; yaz(); } }
+        else if (c[k] && c[k].x) { delete c[k]; yaz(); }
+        return json(res, { v: c[k] || null });
+      }
       return json(res, { e: 'bulunamadi' }, 404);
     }
     if (req.method === 'GET' && (p === '/' || p === '/index.html')) {
